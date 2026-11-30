@@ -17,11 +17,11 @@ the free data source — most large non-US companies also trade in the US as ADR
 which do (`ASML`, `SAP`, `SHEL`, `NVO`, `BUD`). See the [FAQ](#faq).
 
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-B833E0.svg)](LICENSE)
-[![Runs on Docker](https://img.shields.io/badge/runs%20on-Docker-22C55E.svg)](#quick-start-no-coding-required)
-[![Hosted version: open, free in beta](https://img.shields.io/badge/hosted-open%2C%20free%20in%20beta-22C55E.svg)](https://app.gammagrid.io/)
+[![Runs on Docker](https://img.shields.io/badge/runs%20on-Docker-22C55E.svg)](#quick-start-five-minutes-no-coding)
+[![Hosted version: open, free in beta](https://img.shields.io/badge/hosted-open%2C%20free%20in%20beta-22C55E.svg)](https://app.gammagrid.io/?utm_source=github&utm_medium=readme)
 
 **Don't want to run anything? It is hosted too, and open now** —
-**[app.gammagrid.io](https://app.gammagrid.io/)**. Sign in with Google or GitHub,
+**[app.gammagrid.io](https://app.gammagrid.io/?utm_source=github&utm_medium=readme)**. Sign in with Google or GitHub,
 add your tickers, and the collecting happens on our side. Free while it is in
 beta, no card. Self-hosting stays free and open source either way, and both run
 the same code: the file that computes the numbers is byte-identical in the two
@@ -29,15 +29,19 @@ products, and CI fails if that ever stops being true.
 
 > **No coding required.** If you can install an app and copy-paste one command
 > into a terminal, you can run GammaGrid. No Python, no config files, no
-> programming experience needed — see [Quick start](#quick-start-no-coding-required) below.
+> programming experience needed — see [Quick start](#quick-start-five-minutes-no-coding) below.
 
-![The Changes view: two trading days side by side, with what moved between them](docs/img/changes.png)
+![A tour of one collection of SPY: the one-line reading of the chain, the GEX profile switched to DEX, vanna and charm, and the strike × expiry heatmap](docs/img/tour.gif)
 
-*What changed since yesterday, from history collected on your own machine: the
-regime, the levels, the flow — before, after, and the difference. Coloured only
-where the kind of day changed.*
+*Twenty seconds of one SPY collection on a laptop: the reading of the whole
+chain on top, the gamma profile switched to DEX, vanna and charm, and the
+strike × expiry heatmap. **[Try it without installing anything →](https://app.gammagrid.io/demo?utm_source=github&utm_medium=readme)***
 
-## Quick start (no coding required)
+## Quick start: five minutes, no coding
+
+**Want to look before installing anything?** The hosted demo is the same
+dashboard on live data, with no sign-in:
+**[app.gammagrid.io/demo](https://app.gammagrid.io/demo?utm_source=github&utm_medium=readme)**.
 
 1. **Install Docker Desktop** — [docker.com/products/docker-desktop](https://www.docker.com/products/docker-desktop/).
    It's free; just click through the installer like any other app. **Then start
@@ -45,19 +49,24 @@ where the kind of day changed.*
    The first launch takes a minute or two and may install a Windows component
    (WSL 2) or ask you to reboot — let it finish. Everything below talks to
    Docker, so none of it works until Docker itself is up.
-2. **Download this project** — click the green **Code** button at the top of
-   this page → **Download ZIP**, then unzip it. (Comfortable with git instead?
-   `git clone` this repo.)
-3. **Open a terminal in the unzipped folder** — on Mac: right-click the folder
-   → *New Terminal at Folder*. On Windows: open the folder in File Explorer,
-   type `cmd` in the address bar, press Enter.
-4. **Run one command:**
+2. **Make an empty folder called `gammagrid` and open a terminal in it** — on
+   Mac: right-click the folder → *New Terminal at Folder*. On Windows: open the
+   folder in File Explorer, type `cmd` in the address bar, press Enter.
+3. **Run these two commands:**
    ```bash
+   curl -fsSLO https://raw.githubusercontent.com/gammagrid/gammagrid/main/docker-compose.yml
    docker compose up
    ```
-   (Older Docker installs: use `docker-compose up` instead — same effect.)
-5. **Open [http://localhost:8501](http://localhost:8501) in your browser.**
-   That's it — GammaGrid is running.
+   The first saves the one file GammaGrid needs into the folder. The second
+   downloads the ready-made app — a few hundred megabytes, once — and starts
+   it. Nothing is built on your machine. (Older Docker installs: use
+   `docker-compose up` instead — same effect.)
+4. **Open [http://localhost:8501](http://localhost:8501) in your browser**, add
+   a ticker in the sidebar and click **Collect data**. The first chain is on
+   screen in about a minute.
+
+Prefer git? `git clone` this repository and run `docker compose up` inside it:
+the same image, with the source next to it.
 
 If it worked, **[star the repo](https://github.com/gammagrid/gammagrid)** — it
 takes a second, and stars are how anyone else finds this project. There is no
@@ -68,6 +77,24 @@ the app and keeps in a Docker volume, so it survives restarts. Press `Ctrl+C` to
 stop; run the same command again to bring everything back with your data intact.
 `docker compose down` also keeps it — only `down -v` deletes it, and that
 removes every snapshot you have collected.
+
+**Always start it from the same folder.** Docker names the volume after the
+folder `docker-compose.yml` sits in, so the same file run from another folder
+starts with an empty database. Nothing is lost when that happens — the old
+data is still there under the old folder's name — but it is not what you will
+be looking at.
+
+**Updating** to a newer release, from the same folder:
+
+```bash
+docker compose pull
+docker compose up
+```
+
+[UPGRADING.md](UPGRADING.md) says per release what an upgrade does to the data
+you already have. To stay on one version until you have read it, copy
+[`.env.example`](.env.example) to `.env` next to `docker-compose.yml` and set
+`GAMMAGRID_VERSION` in it.
 
 Back it up with:
 
@@ -113,6 +140,15 @@ covers both.
 **`port is already allocated` on 8501 or 5432.** Something else on your machine
 is using that port — often an earlier copy of this app. `docker compose down`
 first, then start again.
+
+**`Invoke-WebRequest : A parameter cannot be found that matches parameter name
+'fsSLO'`** — the terminal is PowerShell, where `curl` means something else. Type
+`curl.exe` instead of `curl`, or open `cmd` as step 2 describes.
+
+**An error about a `Dockerfile` or a build context** — the image could not be
+downloaded, and Docker fell back to building it from source that is not in the
+folder. Check the connection and try again; if a release went out in the last
+half hour, its image may still be building.
 
 **The first run seems to hang.** It is downloading a few hundred megabytes of
 images. Progress lines that sit still for a while are normal on a slow
@@ -307,6 +343,12 @@ stays readable and still appears in every historical view.
 
 ## Screenshots
 
+**Changes.** What changed since yesterday, from history collected on your own
+machine: the regime, the levels, the flow — before, after, and the difference.
+Coloured only where the kind of day changed.
+
+![The Changes view: two trading days side by side, with what moved between them](docs/img/changes.png)
+
 **GEX Heatmap.** Dealer gamma by strike and expiry, with the Call Wall, Put Wall
 and Gamma Flip marked, and the band around the money set in strikes rather than
 percent. Replay steps the same grid back through every moment you collected.
@@ -394,6 +436,16 @@ to `sys.path`, not the project root, and without it the app fails with
 In Docker the same thing is handled by `ENV PYTHONPATH=/app` in the
 `Dockerfile`.
 
+To run your checkout in Docker rather than the published image, build it:
+
+```bash
+docker compose up --build
+```
+
+The result is tagged with the published image's name, so a later
+`docker compose up` without `--build` keeps running your build until the next
+`docker compose pull`.
+
 ## Data source limitations
 
 `yfinance` is an unofficial wrapper around Yahoo Finance, with no SLA or
@@ -447,7 +499,7 @@ chain reads as a broken product rather than as an honest silence.
 
 ## Want it hosted, with zero setup?
 
-It exists and it is open: **[app.gammagrid.io](https://app.gammagrid.io/)**. No
+It exists and it is open: **[app.gammagrid.io](https://app.gammagrid.io/?utm_source=github&utm_medium=readme)**. No
 Docker, no local install, no card — free while it is in beta. Sign in with
 Google or GitHub, add tickers, and a shared collector keeps them up to date
 whether or not you have the tab open.

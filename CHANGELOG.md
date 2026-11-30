@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **A published image: GammaGrid in two commands.** Every release is now
+  built and published to `ghcr.io/gammagrid/gammagrid`, for both Intel/AMD
+  and ARM machines (Apple silicon included). Getting started is one file and
+  one command — save `docker-compose.yml` into an empty folder and run
+  `docker compose up` — with no ZIP to download and no image to build on your
+  machine. The image is built by a public GitHub Actions workflow from the
+  release tag, after the same checks every pull request runs, and only for a
+  tag whose version matches this changelog.
+- `.env.example`: copy it to `.env` to pin the version you run
+  (`GAMMAGRID_VERSION`). `.env` is ignored by git and never copied into the
+  image.
+
+### Changed
+- `docker-compose.yml` runs the published image (`latest`, or the version in
+  `GAMMAGRID_VERSION`) instead of building one. From a checkout of the source,
+  `docker compose up --build` still builds from your code.
+- The quick start in the README is the two-command version above, with a
+  short tour at the top and a link to the hosted demo for looking before
+  installing anything. Updating is `docker compose pull`.
+
 ### Fixed
 - **The volatility surface no longer fails on a chain it cannot draw.** Two
   points, or points that all lie on one diagonal line, have distinct strikes
