@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-01
+
 ### Added
 - **The first screen collects SPY with one click.** A fresh install used to
   open on "Add a ticker to the watchlist on the left", with every view empty
@@ -992,7 +994,8 @@ Initial public release — see the [Roadmap](ROADMAP.md) for what's next.
 - Docker / Docker Compose quick start; GammaGrid brand theme (`.streamlit/config.toml`)
 - AGPL-3.0 license
 
-[Unreleased]: https://github.com/gammagrid/gammagrid/compare/v0.12.0...main
+[Unreleased]: https://github.com/gammagrid/gammagrid/compare/v0.13.0...main
+[0.13.0]: https://github.com/gammagrid/gammagrid/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/gammagrid/gammagrid/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/gammagrid/gammagrid/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/gammagrid/gammagrid/compare/v0.9.0...v0.10.0
