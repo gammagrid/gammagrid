@@ -9,7 +9,7 @@ page is about direction.
 
 ## Shipped so far
 
-Through v0.11.0. The list below is what the tool does today, not a history —
+Through v0.12.0. The list below is what the tool does today, not a history —
 the changelog has the history.
 
 - Multi-ticker watchlist, collected on demand or on a schedule you choose —
@@ -40,7 +40,8 @@ the changelog has the history.
   type rather than after a week of silent failures
 - A trading calendar that knows about holidays and half-days, so nothing is
   collected on a day the market never opened
-- Docker quick start, no coding required
+- A published image for Intel/AMD and ARM: two commands from an empty folder
+  to a running dashboard, no coding and nothing built on your machine
 
 ## Being considered
 
@@ -54,9 +55,9 @@ here may move, arrive in a different shape, or turn out not to be worth it.
   grows while you sleep, and the interesting screens are the ones that read
   history. This has had one round of attention already and will get more as
   people's collections get older than the code's assumptions.
-- **Fewer steps to get started** — a published image so that trying it does
-  not begin with cloning a repository, and a shorter path for people who do
-  not want to think about Docker at all.
+- **Fewer steps to get started.** The published image removed the download
+  and the build; what is left is Docker itself, and a first screen that is
+  empty until the first collection.
 - **Whatever comes up often enough.** The list above is a guess; the section
   below is how it gets corrected.
 

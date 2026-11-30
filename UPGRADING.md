@@ -39,6 +39,31 @@ touched by the move and is still the backup for those versions.)*
 | **One-way** | The database is changed in a way an older version does not understand. Going back needs the backup. Your collected rows are still there and still correct. |
 | **Destructive** | Something is rewritten or removed. Back up first, read the entry in full. **No release has been in this category, and the project's first rule is that collected data is never deleted** — if one ever appears here, it will say exactly what goes. |
 
+## v0.11.0 → v0.12.0
+
+**Risk: safe. No migration; nothing in the database is rewritten or deleted.**
+
+**What you may notice on the first run.**
+
+- **`docker compose up` now downloads the published image instead of building
+  one.** Your data is untouched: it stays in the same volume, as long as you
+  start the app from the same folder as before. Docker names the volume after
+  that folder, so the new `docker-compose.yml` run from a different folder
+  opens an empty database while your history waits under the old name. Keep
+  using the folder you have — replace the file in it, or `git pull` there.
+- **Running your own changes?** `docker compose up --build`, as before the
+  image existed. Without `--build` the published image is used.
+- **The worker rebuilds the Changes rows once.** This release changes the
+  shared formulas (the volatility surface now declines points it cannot
+  triangulate), so rows recorded with the older `CODE_SHA` are rebuilt from the
+  stored snapshots at the worker's next start. Nothing they show changes
+  meaning.
+
+From here on, `docker compose pull` followed by `docker compose up` is the
+whole upgrade. To stay on a version until you have read its entry here, set
+`GAMMAGRID_VERSION` in a `.env` file next to `docker-compose.yml`
+(`.env.example` shows how).
+
 ## v0.10.0 → v0.11.0
 
 **Risk: safe. No migration; nothing in the database is rewritten or deleted.**
