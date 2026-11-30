@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .venv/
 .DS_Store
+# Settings for your own installation. Whatever goes in here stays on your
+# machine; .env.example is the template that is tracked.
+.env

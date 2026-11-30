@@ -342,6 +342,20 @@ def check_metrics_core_is_pristine():
         assert hasattr(config, name), f"metrics_core.py reads config.{name}, which does not exist here"
     print(f"shared-core checks passed ({len(used)} config constants, hash matches)")
 
+def check_env_file_stays_local():
+    """`.env` is where an installation keeps its own settings, and is where a
+    data source key will live. It must never reach git or the published image:
+    a key in a public image is a key published to everyone who pulls it. Both
+    ignore files are checked, because missing from either one is enough."""
+    root = os.path.join(os.path.dirname(__file__), "..")
+    for name in (".gitignore", ".dockerignore"):
+        with open(os.path.join(root, name)) as handle:
+            patterns = {line.strip() for line in handle if line.strip() and not line.startswith("#")}
+        assert ".env" in patterns, f"{name} must list .env"
+    assert os.path.exists(os.path.join(root, ".env.example")), ".env.example is the tracked template"
+    print(".env is ignored by git and by the image build")
+
+
 def check_dividend_yield_defaults_to_the_old_model():
     """Greeks gained a dividend yield when the core became shared. At q=0 the
     generalized formulas must reduce EXACTLY to the ones this project used
@@ -3712,6 +3726,7 @@ def main():
     check_screener_expiry_awareness()
     check_provider_registry()
     check_metrics_core_is_pristine()
+    check_env_file_stays_local()
     check_dividend_yield_defaults_to_the_old_model()
     check_iv_average_survives_a_contract_without_iv()
     check_pricing_inputs()

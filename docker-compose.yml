@@ -22,6 +22,11 @@ services:
     restart: unless-stopped
 
   app:
+    # The published image of the newest release. Pin a version by setting
+    # GAMMAGRID_VERSION (for example in a .env file next to this one: see
+    # .env.example). From a checkout of the source, `docker compose up --build`
+    # builds it from the code you have instead, under the same name.
+    image: ghcr.io/gammagrid/gammagrid:${GAMMAGRID_VERSION:-latest}
     build: .
     ports:
       # The port is published on localhost only — the app must not be
@@ -38,6 +43,7 @@ services:
     # Scheduled collection, in its own process. It does nothing at all until
     # you switch collection on in the dashboard — the default is off — so
     # starting it costs nothing and there is no second thing to remember later.
+    image: ghcr.io/gammagrid/gammagrid:${GAMMAGRID_VERSION:-latest}
     build: .
     command: ["python", "-m", "app.worker"]
     environment:

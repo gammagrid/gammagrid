@@ -21,6 +21,14 @@ that would let a snapshot's data, the database, or the host running the
 container be compromised — not "the app has no login screen," which is a
 known, intentional property of a single-user local tool.
 
+## Published image
+
+`ghcr.io/gammagrid/gammagrid` is built by the public workflow in
+`.github/workflows/image.yml`, from the release tag, after the same checks as
+every pull request. Nothing is added to it by hand. If you would rather not
+trust it, `docker compose up --build` builds the same thing from the source
+you can read.
+
 ## Supported versions
 
 Pre-1.0, only the latest released version is supported. There is no formal

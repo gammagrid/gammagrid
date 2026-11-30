@@ -4,3 +4,6 @@ docs/
 .git/
 __pycache__/
 *.pyc
+.env
+.venv/
+.ruff_cache/

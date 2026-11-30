@@ -1,0 +1,83 @@
+name: Image
+
+# Publishes ghcr.io/gammagrid/gammagrid when a release tag is pushed, and only
+# then: the image people pull is always a released version, never whatever
+# happened to be on main that afternoon. `latest` moves with the newest
+# release, and every release also keeps its own tag (0.12.0, 0.12) so an
+# installation can stay pinned to the one it is running.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The same checks as every pull request, against the tagged commit itself.
+  # A tag on a commit that does not pass them publishes nothing.
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The version a running app reports is read from CHANGELOG.md inside the
+      # image. A tag the changelog does not know would publish an image that
+      # calls itself something else, so the two have to agree before anything
+      # is pushed.
+      - name: Tag matches the changelog
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          released="$(grep -m1 -oP '^## \[\K[0-9][^]]*' CHANGELOG.md)"
+          if [ "$released" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME, but the newest release in CHANGELOG.md is ${released:-none}."
+            exit 1
+          fi
+          if awk '/^## \[/{n++} n==1 && /^## \[Unreleased\]/{u=1; next} u && n==1 && NF{found=1} END{exit !found}' CHANGELOG.md; then
+            echo "::error::CHANGELOG.md still has entries under Unreleased; the image would report v$version+unreleased."
+            exit 1
+          fi
+
+      # Apple silicon and Raspberry Pi-class machines are arm64. Without that
+      # platform they would fall back to building from source, which is the
+      # step this image exists to remove.
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          labels: |
+            org.opencontainers.image.title=GammaGrid
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

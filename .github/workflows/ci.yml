@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The image workflow runs these same checks on a release tag before it
+  # publishes anything.
+  workflow_call:
 
 jobs:
   check:
