@@ -165,18 +165,9 @@ def check_no_cross_view_names() -> list[str]:
                 )
     return problems
 
-def seed(db) -> None:
-    """A small but complete chain: two expiries, three strikes, both sides,
-    three collections. A view that renders only because its data was empty
-    proves nothing, so every view has something real to draw.
-
-    One expiry is deliberately today's — the case that used to leave the GEX
-    chart blank, and the one that makes the heatmap fall back to a single
-    tradeable expiry."""
-    conn = db.get_connection()
-    db.add_ticker(conn, "RENDERTEST")
+def fixture_chain() -> pd.DataFrame:
+    """Three expiries (one of them today's), three strikes, both sides."""
     today = datetime.utcnow().date()
-    base = datetime.utcnow().replace(microsecond=0) - timedelta(hours=3)
     rows = []
     for days_out in (0, 21, 45):
         expiry = (today + timedelta(days=days_out)).isoformat()
@@ -192,7 +183,20 @@ def seed(db) -> None:
                     "implied_volatility": 0.25 + days_out / 1000,
                     "in_the_money": itm,
                 })
-    chain = pd.DataFrame(rows)
+    return pd.DataFrame(rows)
+
+def seed(db) -> None:
+    """A small but complete chain: two expiries, three strikes, both sides,
+    three collections. A view that renders only because its data was empty
+    proves nothing, so every view has something real to draw.
+
+    One expiry is deliberately today's — the case that used to leave the GEX
+    chart blank, and the one that makes the heatmap fall back to a single
+    tradeable expiry."""
+    conn = db.get_connection()
+    db.add_ticker(conn, "RENDERTEST")
+    base = datetime.utcnow().replace(microsecond=0) - timedelta(hours=3)
+    chain = fixture_chain()
     for step in range(3):
         # Volume and OI have to move between collections or OI Delta and
         # Unusual Activity compute on nothing and pass on empty input.
@@ -586,6 +590,79 @@ def check_am_monthly_charm_on_screen(AppTest, db) -> list[str]:
     return failures
 
 
+def check_first_run(AppTest, db, collector) -> list[str]:
+    """The screen a fresh install opens on, and the button that fills it.
+
+    Runs last: it empties the database, because a first run is one with
+    nothing in it. Collection itself is replaced — these checks are offline —
+    by a stand-in that stores the fixture chain, which is what a successful
+    collection leaves behind; the page cannot tell the difference, and the
+    page is what is under test."""
+    failures = []
+    conn = db.get_connection()
+    testdb.truncate_all(conn)
+
+    def stored(conn_, tickers, provider=None):
+        for ticker in tickers:
+            db.insert_snapshot(conn_, ticker, datetime.utcnow().replace(microsecond=0), 100.0, fixture_chain())
+        return {ticker: "success" for ticker in tickers}
+
+    def refused(conn_, tickers, provider=None):
+        return {ticker: "closed: the market is shut and the chain came back without open interest"
+                for ticker in tickers}
+
+    real = collector.collect_watchlist
+    try:
+        collector.collect_watchlist = stored
+        app = AppTest.from_file(DASHBOARD, default_timeout=300)
+        app.run()
+        headings = [h.value for h in app.subheader]
+        buttons = [b.key for b in app.button]
+        if app.exception:
+            failures.append(f"first run: {app.exception[0].value}")
+        elif "Start with SPY" not in headings or "first_run_collect" not in buttons:
+            failures.append(f"first run: no SPY start (headings {headings}, buttons {buttons})")
+        else:
+            app.button(key="first_run_collect").click().run()
+            said = [m.value for m in app.success]
+            if app.exception:
+                failures.append(f"first run, after the click: {app.exception[0].value}")
+            elif "SPY" not in db.get_watchlist(conn):
+                failures.append("first run: SPY was not added to the watchlist")
+            elif "SPY: OK" not in said:
+                failures.append(f"first run: the outcome was not said (success lines {said})")
+            elif app.selectbox(key="selected_ticker").value != "SPY":
+                failures.append("first run: the page did not open on SPY")
+            elif not app.metric and not app.markdown:
+                failures.append("first run: nothing drawn after collecting")
+        print(f"  {'First run · Collect SPY now':<26} {'ok' if not failures else 'WRONG'}")
+
+        # A ticker in the watchlist with nothing collected, and a collection
+        # that brings nothing back: the reason is said, and the button stays.
+        before = len(failures)
+        testdb.truncate_all(conn)
+        db.add_ticker(conn, "EMPTYTICK")
+        collector.collect_watchlist = refused
+        app = AppTest.from_file(DASHBOARD, default_timeout=300)
+        app.run()
+        if app.exception or "collect_selected_now" not in [b.key for b in app.button]:
+            failures.append("no data yet: no 'Collect EMPTYTICK now' button")
+        else:
+            app.button(key="collect_selected_now").click().run()
+            said = [m.value for m in app.info]
+            if app.exception:
+                failures.append(f"no data yet, after the click: {app.exception[0].value}")
+            elif not any(line.startswith("EMPTYTICK: closed") for line in said):
+                failures.append(f"no data yet: the refusal was not said (info lines {said})")
+            elif "collect_selected_now" not in [b.key for b in app.button]:
+                failures.append("no data yet: the button is gone while there is still no data")
+        print(f"  {'No data yet · Collect now':<26} {'ok' if len(failures) == before else 'WRONG'}")
+    finally:
+        collector.collect_watchlist = real
+        conn.close()
+    return failures
+
+
 def main():
     problems = check_no_cross_view_names()
     if problems:
@@ -715,6 +792,7 @@ def main():
         # The same view, held to its numbers on a fixture of its own.
         failures.extend(check_dealer_greeks_on_screen(AppTest, db))
         failures.extend(check_am_monthly_charm_on_screen(AppTest, db))
+        failures.extend(check_first_run(AppTest, db, collector))
 
     if failures:
         print("\nRENDER CHECKS FAILED:")

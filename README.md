@@ -61,9 +61,9 @@ dashboard on live data, with no sign-in:
    downloads the ready-made app — a few hundred megabytes, once — and starts
    it. Nothing is built on your machine. (Older Docker installs: use
    `docker-compose up` instead — same effect.)
-4. **Open [http://localhost:8501](http://localhost:8501) in your browser**, add
-   a ticker in the sidebar and click **Collect data**. The first chain is on
-   screen in about a minute.
+4. **Open [http://localhost:8501](http://localhost:8501) in your browser** and
+   click **Collect SPY now**. The first chain is on screen in well under a
+   minute; add your own tickers in the sidebar after that.
 
 Prefer git? `git clone` this repository and run `docker compose up` inside it:
 the same image, with the source next to it.

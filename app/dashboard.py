@@ -604,6 +604,39 @@ def render_tradingview_widget(ticker: str, height: int = 300) -> str:
 
 conn = db.get_connection()
 
+
+def report_collection(results: dict[str, str]) -> None:
+    """One line per ticker for what a collection did, in the colour its
+    outcome deserves."""
+    for ticker, status in results.items():
+        if status == "success":
+            st.success(f"{ticker}: OK")
+        elif status.startswith("skipped"):
+            # A deliberate decision not to try is not an error, and dressing
+            # it in red teaches people to ignore the red.
+            st.warning(f"{ticker}: {status}")
+        elif status.startswith("closed"):
+            # Nor is the market being shut: the chain arrived, zeroed the way
+            # the source serves it outside hours, and was not stored.
+            st.info(f"{ticker}: {status}")
+        else:
+            st.error(f"{ticker}: {status}")
+
+
+def collect_now(tickers: list[str]) -> None:
+    """Collect from the page itself, then draw the page again.
+
+    THE PAGE HAS ALREADY READ THE DATABASE by the time a button in it is
+    pressed, so the snapshot just stored only appears on the next run. The
+    outcome travels to that run in session state and is said once, at the top
+    of it — otherwise the press would end in a blank rerun with no word of
+    whether it worked."""
+    with st.spinner(f"Collecting {', '.join(tickers)} — usually under a minute..."):
+        st.session_state["collected_now"] = collector.collect_watchlist(conn, tickers)
+    _cached_collection_depth.clear()
+    st.rerun()
+
+
 # The teaser's grid background and mono display type, applied globally so
 # the app shares the gammagrid.io visual language instead of reading as bare
 # default Streamlit. Deliberately NOT touching st.dataframe/st.data_editor
@@ -845,19 +878,7 @@ with st.sidebar:
     ):
         with st.spinner("Collecting data..."):
             results = collector.collect_watchlist(conn, watchlist)
-        for ticker, status in results.items():
-            if status == "success":
-                st.success(f"{ticker}: OK")
-            elif status.startswith("skipped"):
-                # A deliberate decision not to try is not an error, and dressing
-                # it in red teaches people to ignore the red.
-                st.warning(f"{ticker}: {status}")
-            elif status.startswith("closed"):
-                # Nor is the market being shut: the chain arrived, zeroed the way
-                # the source serves it outside hours, and was not stored.
-                st.info(f"{ticker}: {status}")
-            else:
-                st.error(f"{ticker}: {status}")
+        report_collection(results)
 
     # Scheduled collection. The list is short on purpose: the floor is set by
     # the data source rather than by preference, and a free-text box inviting
@@ -1009,8 +1030,31 @@ with st.sidebar:
     # something has gone wrong. The header gets cropped.
     st.caption(f"GammaGrid {config.APP_VERSION}")
 
+_collected_now = st.session_state.pop("collected_now", None)
+if _collected_now:
+    report_collection(_collected_now)
+
+# THE FIRST SCREEN USED TO BE AN EMPTY ONE. A fresh install has no watchlist
+# and no history, so every view had nothing to draw, and the way out was a
+# sentence pointing at a box in the sidebar, then a second button, then a
+# wait with no word of how long. One button here does all three for the
+# ticker nearly everybody starts with — and nothing is collected on a
+# schedule until somebody turns that on, which stays their decision.
+FIRST_TICKER = "SPY"
 if not watchlist:
-    st.info("Add a ticker to the watchlist on the left to get started.")
+    st.subheader(f"Start with {FIRST_TICKER}")
+    st.write(
+        f"One click adds {FIRST_TICKER} to your watchlist and collects its option "
+        "chain now — usually under a minute. Every view then has a real chain to "
+        "show. Nothing is collected on a schedule until you turn that on in the "
+        "sidebar."
+    )
+    if st.button(f"Collect {FIRST_TICKER} now", type="primary", key="first_run_collect"):
+        db.add_ticker(conn, FIRST_TICKER)
+        _cached_catalogue_options.clear()
+        st.session_state["selected_ticker"] = FIRST_TICKER
+        collect_now([FIRST_TICKER])
+    st.caption("Or add any ticker with US-listed options in the sidebar on the left.")
     st.stop()
 
 selected_ticker = st.selectbox("Ticker to analyze", watchlist, key="selected_ticker")
@@ -1132,7 +1176,12 @@ if latest_df.empty:
     # is the product contradicting itself in two consecutive lines, and the
     # press costs another refused request.
     if not (_freshness and _freshness[0] == freshness.FAILING):
-        st.info(f"No data for {selected_ticker}. Click “Collect data” on the left.")
+        st.info(
+            f"No data for {selected_ticker} yet. Collect it here, or the whole "
+            "watchlist with “Collect data” on the left."
+        )
+        if st.button(f"Collect {selected_ticker} now", type="primary", key="collect_selected_now"):
+            collect_now([selected_ticker])
     st.stop()
 
 # Said out loud only when there is something to say. A person who switched

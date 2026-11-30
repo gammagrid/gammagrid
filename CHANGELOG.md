@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **The first screen collects SPY with one click.** A fresh install used to
+  open on "Add a ticker to the watchlist on the left", with every view empty
+  until a ticker was added and a second button pressed. It now offers
+  **Collect SPY now**, which adds SPY and collects its chain in one go — about
+  15 seconds on a home connection — and opens the dashboard on it. Nothing is
+  collected on a schedule until you turn that on, as before.
+- A ticker in the watchlist with nothing collected yet has its own **Collect
+  … now** button where the empty view used to point at the sidebar, and the
+  outcome of the collection — including the market being shut — is said on
+  the page after it.
+
 ## [0.12.0] - 2026-11-30
 
 ### Added
