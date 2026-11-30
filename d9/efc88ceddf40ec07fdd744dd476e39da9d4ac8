@@ -1,0 +1,128 @@
+README.md
+  s_48f76eaae2762f::t_49f5935f7fe487 64-66
+CHANGELOG.md
+  s_48f76eaae2762f::t_49f5935f7fe487 10-21
+app/dashboard.py
+  s_48f76eaae2762f::t_a87cff34ceae02 607-639,881,1033-1043,1045-1057,1179-1184
+tests/render_views.py
+  s_48f76eaae2762f::t_eba2f69715cb18 186-187
+  s_48f76eaae2762f::t_22738ce48dfcfa 168-169,188-199
+  s_48f76eaae2762f::t_666b3923a735dc 593-665,795
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.70",
+  "base_commit_sha": "d9efc88ceddf40ec07fdd744dd476e39da9d4ac8",
+  "prompts": {},
+  "sessions": {
+    "s_48f76eaae2762f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "126e1a41-2666-4419-bc95-eec86055acc9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "ggrid-io <hello@gammagrid.io>",
+      "usage": [
+        {
+          "model": "claude-opus-5-5",
+          "input_tokens": 186,
+          "output_tokens": 68438,
+          "cache_read_tokens": 15568307,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 700192,
+          "assistant_messages": 90,
+          "turns": 1,
+          "ai_wall_ms": 323972,
+          "first_ts": "2026-11-30T05:18:50.797Z",
+          "last_ts": "2026-11-30T19:25:51.151Z",
+          "session_total_output_tokens": 162011
+        }
+      ],
+      "tools": [
+        {
+          "tool": "Bash",
+          "model": "claude-opus-5-5",
+          "calls": 35,
+          "result_chars": 44959,
+          "result_input_tokens": 68,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 36990,
+          "call_output_tokens": 19419
+        },
+        {
+          "tool": "Edit",
+          "model": "claude-opus-5-5",
+          "calls": 2,
+          "result_chars": 444,
+          "result_input_tokens": 4,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 2100,
+          "call_output_tokens": 2464
+        },
+        {
+          "tool": "Read",
+          "model": "claude-opus-5-5",
+          "calls": 1,
+          "result_chars": 0,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 1574,
+          "call_output_tokens": 120
+        },
+        {
+          "tool": "SendMessage",
+          "model": "claude-opus-5-5",
+          "calls": 3,
+          "result_chars": 1067,
+          "result_input_tokens": 6,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 3101,
+          "call_output_tokens": 2946
+        },
+        {
+          "tool": "ToolSearch",
+          "model": "claude-opus-5-5",
+          "calls": 1,
+          "result_chars": 0,
+          "result_input_tokens": 4,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 1007,
+          "call_output_tokens": 543
+        },
+        {
+          "tool": "WebSearch",
+          "model": "claude-opus-5-5",
+          "calls": 1,
+          "result_chars": 3370,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 1359,
+          "call_output_tokens": 98
+        },
+        {
+          "tool": "Write",
+          "model": "claude-opus-5-5",
+          "calls": 1,
+          "result_chars": 212,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 4624,
+          "call_output_tokens": 4522
+        },
+        {
+          "tool": "Yield",
+          "model": "claude-opus-5-5",
+          "calls": 2,
+          "result_chars": 112,
+          "result_input_tokens": 4,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 1579,
+          "call_output_tokens": 316
+        }
+      ],
+      "accepted_lines": 169,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "28c9ea98-f828-46d5-aadb-a21d4164fb17"
+}
