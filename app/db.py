@@ -1653,9 +1653,10 @@ def previous_day_summary(
 
 
 def list_day_summaries(
-    conn: psycopg.Connection, ticker: str, source: str, limit: int = 400
+    conn: psycopg.Connection, ticker: str, source: str, limit: int | None = 400
 ) -> list[dt.date]:
-    """The trading days on record, newest first — what the two date pickers offer."""
+    """The trading days on record, newest first — what the two date pickers
+    offer. `limit=None` for all of them (counting how much history there is)."""
     return _session_days(conn, ticker, source)[:limit]
 
 

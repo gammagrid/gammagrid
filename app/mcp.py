@@ -15,10 +15,13 @@ the database is already reachable and nothing new is published.
 
 WHY IT CANNOT WRITE. Every connection drops to the `gammagrid_reader` role
 (migration 0010) and switches the session to read-only before its first
-query. The role has SELECT and nothing else, so "the assistant cannot change
-your data" is enforced by the database rather than promised by this file. The
-server also never runs migrations — `db.get_connection` does, which is why this
-module opens its own connection instead.
+query. The role has SELECT and nothing else, so a write that a later edit of
+this file sends by mistake is refused by the database. That is a guard against
+mistakes in this code, not a sandbox: a session can leave a role it switched
+to (RESET ROLE), which is why NO VALUE FROM THE CLIENT EVER BECOMES SQL TEXT
+here — arguments travel only as query parameters, and tests/mcp_test.py
+checks that. The server also never runs migrations — `db.get_connection`
+does, which is why this module opens its own connection instead.
 
 THE NUMBERS ARE THE DASHBOARD'S. Every figure comes from the same functions the
 views draw with (`metrics`, `day_summary`, `db`), on the same source the views
@@ -96,11 +99,22 @@ NOT_READY = (
     "The GammaGrid database is not ready for the assistant yet. Start GammaGrid (`docker compose up`) "
     "and open the dashboard once, so it can bring the database up to date, then ask again."
 )
+_FINISH = (
+    "An administrator can finish the setup with the statements in UPGRADING.md "
+    "(\"A read-only role for the MCP server\")."
+)
 NO_ROLE = (
-    "The read-only database role this server runs as is missing: the database user GammaGrid connects "
-    "with is not allowed to create roles, which is common on a managed Postgres. An administrator can "
-    "set it up with the statements in UPGRADING.md (\"A read-only role for the MCP server\"): create "
-    "gammagrid_reader, grant it to the app's user, and grant it SELECT on the tables."
+    "The read-only database role this server runs as (gammagrid_reader) does not exist: the database "
+    "user GammaGrid connects with was not allowed to create it, which is common on a managed Postgres. "
+    + _FINISH
+)
+NOT_MEMBER = (
+    "The read-only database role gammagrid_reader exists, but the database user GammaGrid connects with "
+    "is not a member of it, so this server cannot switch to it. " + _FINISH
+)
+NO_GRANTS = (
+    "The read-only database role gammagrid_reader exists but has not been allowed to read GammaGrid's "
+    "tables. " + _FINISH
 )
 UNREACHABLE = (
     "Cannot reach the GammaGrid database. Is GammaGrid running? Start it with `docker compose up` in "
@@ -119,7 +133,7 @@ def connect(url: str | None = None) -> psycopg.Connection:
     """
     try:
         conn = psycopg.connect(url or config.DATABASE_URL, autocommit=True, connect_timeout=5)
-    except psycopg.OperationalError as error:
+    except psycopg.Error as error:  # unreachable, refused, or a DATABASE_URL that does not parse
         log.error("database unreachable: %s", error)
         raise Refused(UNREACHABLE) from error
     try:
@@ -128,9 +142,16 @@ def connect(url: str | None = None) -> psycopg.Connection:
         try:
             conn.execute(f"SET ROLE {READER_ROLE}")
         except psycopg.errors.InsufficientPrivilege as error:
-            raise Refused(NO_ROLE) from error
+            raise Refused(NOT_MEMBER) from error
         conn.execute("SET default_transaction_read_only = on")
-        if _behind(conn):
+        try:
+            behind = _behind(conn)
+        except psycopg.errors.InsufficientPrivilege as error:
+            # The role exists and we are in it, but it was never granted the
+            # tables — an administrator ran half of the setup, or the grants
+            # were lost. Said as such, not as an internal error.
+            raise Refused(NO_GRANTS) from error
+        if behind:
             raise Refused(NOT_READY)
     except BaseException:
         conn.close()
@@ -255,10 +276,17 @@ def _latest_chain(conn: psycopg.Connection, symbol: str, source: str, solved: bo
 
 
 def _expiry_or_none(chain: pd.DataFrame, expiry: str | None) -> pd.Timestamp | None:
-    """An expiry the newest collection lists, or `Refused` naming the ones it does."""
+    """An expiry the newest collection lists, or `Refused` naming the ones it does.
+
+    The same answer from every tool that takes an expiry: a date that does not
+    exist (2026-02-30) and a date the chain does not list are both the
+    person's input to correct, not an internal failure."""
     if expiry is None:
         return None
-    wanted = pd.Timestamp(expiry)
+    try:
+        wanted = pd.Timestamp(dt.date.fromisoformat(expiry))
+    except ValueError as error:
+        raise Refused(f"{expiry} is not a calendar date; expiries are written YYYY-MM-DD.") from error
     listed = sorted(pd.Timestamp(e) for e in pd.to_datetime(chain["expiry"]).unique())
     if wanted not in listed:
         upcoming = ", ".join(f"{e:%Y-%m-%d}" for e in listed[:MAX_EXPIRIES])
@@ -463,7 +491,7 @@ def watchlist(conn: psycopg.Connection) -> tuple[str, WatchlistOut]:
             collected_at=_utc(last_success),
             consecutive_failures=failures,
             history_since=None if symbol not in depth else depth[symbol].isoformat(),
-            days_of_history=len(db.list_day_summaries(conn, symbol, source)) if source else 0,
+            days_of_history=len(db.list_day_summaries(conn, symbol, source, limit=None)) if source else 0,
             freshness=None if assessed is None else assessed[0],
             note=None if assessed is None else assessed[1].replace("**", ""),
         ))
@@ -679,10 +707,11 @@ def oi_delta(
             "after the next session's collection.",
             OiOut(status="needs_more_days", ticker=symbol, collected_at=_utc(moments[0]) if moments else None),
         )
-    delta = metrics.oi_delta(db.get_snapshots_at(conn, symbol, moments, source=source))
+    snapshots = db.get_snapshots_at(conn, symbol, moments, source=source)
+    wanted = _expiry_or_none(snapshots[snapshots["collected_at"] == moments[0]], expiry)
+    delta = metrics.oi_delta(snapshots)
     after_day, before_day = (market_calendar.market_day(m) for m in moments)
-    if expiry is not None:
-        wanted = pd.Timestamp(expiry)
+    if wanted is not None:
         delta = delta[pd.to_datetime(delta["expiry"]) == wanted]
     top = delta.head(limit)
     rows = [
@@ -699,7 +728,7 @@ def oi_delta(
             f"(now {lead.open_interest:,})."
         )
     else:
-        detail = " No contract changed." if expiry is None else f" Nothing for {expiry}."
+        detail = " No contract changed." if expiry is None else f" No contract of {expiry} changed."
     text = (
         f"{symbol} open-interest change, {before_day:%Y-%m-%d} → {after_day:%Y-%m-%d}, {len(rows)} largest by size "
         f"(either sign).{detail} ({_when(moments[0])}.)"

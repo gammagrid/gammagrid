@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   every answer stamped with the time its figures were collected and computed
   by the same functions as the dashboard. It runs inside the app's container
   (`claude mcp add gammagrid -- docker exec -i gammagrid-app-1 python -m app.mcp`),
-  opens no port, needs no account and makes no network calls; it can only
+  opens no port, needs no account and connects only to your own Postgres; it can only
   read, as a database role that has nothing but `SELECT`. Setup for Claude
   Code and Claude Desktop: [docs/mcp.md](docs/mcp.md).
 - Migration `0010`: the read-only role `gammagrid_reader` the server runs as.

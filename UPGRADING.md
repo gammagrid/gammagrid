@@ -535,8 +535,8 @@ new version, and check that your ticker history still renders.
 
 ## A read-only role for the MCP server
 
-The MCP server reads the database as `gammagrid_reader` and refuses to start
-without it. Migration `0010` sets it up by itself with the default
+The MCP server reads the database as `gammagrid_reader`; without it the
+server still starts, but refuses every call with a sentence pointing here. Migration `0010` sets it up by itself with the default
 `docker-compose.yml`. If your database user may not create roles (a managed
 Postgres, typically), the migration skips those steps and **does not retry
 them later**; an administrator can finish the job once, in the GammaGrid
@@ -554,3 +554,17 @@ ALTER DEFAULT PRIVILEGES FOR ROLE gammagrid IN SCHEMA public
 The last statement makes the tables later migrations create readable too; the
 `FOR ROLE` part matters when an administrator, not the app's user, runs it.
 Nothing here is needed for the dashboard itself.
+
+**Removing the role**, if you stop using the MCP server or remove GammaGrid.
+The role belongs to the whole Postgres server, and its grants to each
+database, so first in every database that has GammaGrid's tables, then once:
+
+```sql
+DROP OWNED BY gammagrid_reader;   -- in each GammaGrid database
+DROP ROLE gammagrid_reader;       -- once, after the above
+```
+
+`DROP OWNED` here only removes the role's grants: it owns nothing. If you run
+a version that still has migration `0010`, the next start does not recreate
+the role — the migration has already been recorded — so the MCP server will
+refuse until it is set up again with the statements above.

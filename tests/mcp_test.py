@@ -178,6 +178,23 @@ def check_the_role_refuses_every_write(conn):
     assert before == after, f"nothing may change: {before} -> {after}"
 
 
+def check_the_session_is_read_only(conn):
+    """Q1: the second line of defence, on its own. `connect()` must leave the
+    session read-only, so that a write is refused for THAT reason — before the
+    role's privileges are even consulted."""
+    reader = server_module.connect()
+    try:
+        assert reader.execute("SHOW transaction_read_only").fetchone()[0] == "on"
+        assert reader.execute("SELECT current_user").fetchone()[0] == server_module.READER_ROLE
+        try:
+            reader.execute("INSERT INTO watchlist (ticker) VALUES ('TSTMCPX')")
+            raise AssertionError("a write must be refused")
+        except psycopg.errors.ReadOnlySqlTransaction:
+            pass
+    finally:
+        reader.close()
+
+
 def check_a_future_table_is_readable(conn):
     """T2: default privileges cover a table a later migration creates."""
     conn.execute("DROP TABLE IF EXISTS tstmcp_future")
@@ -211,9 +228,11 @@ def check_the_migration_never_stops_the_app(conn):
 
     conn.add_notice_handler(heard)
     try:
-        for drop_the_role in (False, True):
+        for drop_the_role, already_member in ((False, False), (True, False), (False, True)):
             notices.clear()
             with conn.transaction(force_rollback=True):
+                if already_member:
+                    conn.execute("GRANT gammagrid_reader TO tstmcp_plain")
                 if drop_the_role:
                     conn.execute("DROP OWNED BY gammagrid_reader")
                     conn.execute("DROP ROLE gammagrid_reader")
@@ -230,8 +249,12 @@ def check_the_migration_never_stops_the_app(conn):
                 conn.execute("CREATE TABLE tstmcp_owned (x int)")
                 conn.execute(sql)  # must not raise
                 conn.execute("RESET ROLE")
-                expected = "not created" if drop_the_role else "not granted to tstmcp_plain"
-                assert any(expected in n for n in notices), f"a skipped step must say so ({expected!r}): {notices}"
+                if already_member:
+                    # Nothing was refused, so nothing may be reported as refused.
+                    assert not any("not granted" in n for n in notices), notices
+                else:
+                    expected = "not created" if drop_the_role else "not granted to tstmcp_plain"
+                    assert any(expected in n for n in notices), f"a skipped step must say so ({expected!r}): {notices}"
                 if not drop_the_role:
                     # The refused self-grant must not take the table grants down with it:
                     # the user owns its tables and can always grant SELECT on them.
@@ -263,9 +286,23 @@ def check_the_server_says_why_it_cannot_read(conn, monkey):
     monkey(server_module, "READER_ROLE", "tstmcp_no_such_role")
     try:
         result = ask("watchlist")
-        assert result.is_error and "UPGRADING.md" in text_of(result), text_of(result)
+        assert result.is_error and "does not exist" in text_of(result), text_of(result)
+        assert "UPGRADING.md" in text_of(result)
     finally:
         monkey(server_module, "READER_ROLE", "gammagrid_reader")
+
+    # The role exists and we can switch to it, but it was never granted the
+    # tables: a sentence pointing at the setup, not an internal error.
+    conn.execute("DROP ROLE IF EXISTS tstmcp_bare")
+    conn.execute("CREATE ROLE tstmcp_bare NOLOGIN")
+    monkey(server_module, "READER_ROLE", "tstmcp_bare")
+    try:
+        result = ask("watchlist")
+        assert result.is_error and "has not been allowed to read" in text_of(result), text_of(result)
+        assert "UPGRADING.md" in text_of(result)
+    finally:
+        monkey(server_module, "READER_ROLE", "gammagrid_reader")
+        conn.execute("DROP ROLE tstmcp_bare")
 
     # A database user that is not a member of the role.
     conn.execute("DROP ROLE IF EXISTS tstmcp_login")
@@ -278,7 +315,7 @@ def check_the_server_says_why_it_cannot_read(conn, monkey):
             server_module.connect(url)
             raise AssertionError("a user outside the role must be refused")
         except server_module.Refused as refusal:
-            assert "UPGRADING.md" in str(refusal)
+            assert "not a member" in str(refusal) and "UPGRADING.md" in str(refusal), str(refusal)
     finally:
         conn.execute("DROP ROLE tstmcp_login")
 
@@ -305,6 +342,7 @@ def check_a_fresh_installation_gets_a_sentence(conn):
         result = ask("watchlist")
         assert not result.is_error and "has not run yet" in text_of(result), text_of(result)
         assert result.structured_content["status"] == "not_collected"
+        assert result.structured_content.get("summary"), "the sentence must ride in the object"
         assert "Collect SPY now" in result.structured_content["summary"], result.structured_content
 
         db.add_ticker(conn, TICKER)
@@ -413,7 +451,11 @@ def check_the_numbers_are_the_dashboards(conn, days):
     assert got["day_before"] == days[1].isoformat() and got["day_after"] == days[2].isoformat()
     other = ask("oi_delta", {"ticker": TICKER, "expiry": expiries[1].isoformat()}).structured_content
     assert all(c["expiry"] == expiries[1].isoformat() for c in other["contracts"])
-    assert "Nothing for" in text_of(ask("oi_delta", {"ticker": TICKER, "expiry": "2001-01-05"}))
+    for name in ("gex_profile", "max_pain", "oi_delta"):
+        unlisted = ask(name, {"ticker": TICKER, "expiry": "2001-01-05"})
+        assert unlisted.is_error and "not listed" in text_of(unlisted), (name, text_of(unlisted))
+        impossible = ask(name, {"ticker": TICKER, "expiry": "2026-02-30"})
+        assert impossible.is_error and "not a calendar date" in text_of(impossible), (name, text_of(impossible))
     answers["oi_delta"] = result
 
     # unusual_activity = metrics.unusual_activity with the stored baseline: the 95 put
@@ -448,6 +490,7 @@ def check_answers_keep_their_promises(answers, tools):
         assert json.loads(serialized) == result.structured_content, f"{name}: the text block must carry the same object"
         # A client may show the model the object alone (Claude Code does): the
         # sentence has to be in it.
+        assert result.structured_content.get("summary"), f"{name}: the object must carry the sentence"
         assert result.structured_content["summary"] == sentence, f"{name}: the object must carry the sentence"
     everything = listing + "".join(text_of(r) for r in answers.values())
     for word in (SOURCE, "yahoo", '"source"'):
@@ -456,7 +499,7 @@ def check_answers_keep_their_promises(answers, tools):
         hints = tool.annotations
         assert hints.read_only_hint is True and hints.open_world_hint is False, tool.name
         assert all(part in tool.description for part in ("Use for:", "Not for:", "Example:")), tool.name
-    assert not re.search(r"[А-Яа-яЁё]|\bB\d{2}\b|hosted|app\.gammagrid", listing), "descriptions must be neutral English"
+    assert not re.search(r"[\u0400-\u04FF]|hosted|app\.gammagrid", listing), "descriptions must be neutral English"
 
 
 def check_two_sources_are_not_mixed(conn, days):
@@ -500,6 +543,40 @@ def check_arguments_stay_in_bounds(days):
     assert result.is_error
     source = open(os.path.join(REPO, "app", "mcp.py")).read()
     assert not re.search(r'execute\(\s*f"[^"]*\{(ticker|symbol|expiry)', source), "arguments must be parameters, not SQL text"
+
+
+def check_no_client_value_becomes_sql(days):
+    """The invariant the reader role's limits rest on: a value the client sends
+    travels only as a query parameter, never inside the SQL text. A session can
+    leave a role it switched to, so SQL text built from a client's value would
+    be the one way past it. Every statement any tool sends is recorded, with
+    distinctive values in every string argument."""
+    expiry = expiries_after(days[-1])[0].isoformat()
+    marker_ticker = TICKER.lower()  # upper-cased on the way in; both spellings checked
+    statements = []
+    originals = {}
+    for cls in (psycopg.Connection, psycopg.Cursor):
+        originals[cls] = cls.execute
+
+        def recording(self, query, *args, _real=cls.execute, **kwargs):
+            statements.append(query if isinstance(query, str) else repr(query))
+            return _real(self, query, *args, **kwargs)
+        cls.execute = recording
+    try:
+        for name in TOOLS:
+            arguments = {} if name == "watchlist" else {"ticker": marker_ticker}
+            if name in ("gex_profile", "max_pain", "oi_delta"):
+                arguments["expiry"] = expiry
+            ask(name, arguments)
+            if arguments:  # a ticker that is not watched: the refusal path's queries too
+                ask(name, {**arguments, "ticker": "TSTMCP9"})
+    finally:
+        for cls, real in originals.items():
+            cls.execute = real
+    assert statements, "nothing was recorded — the check would pass vacuously"
+    for text in statements:
+        for value in (TICKER, marker_ticker, expiry, "TSTMCP9"):
+            assert value not in text, f"a client value reached SQL text: {value!r} in {text[:200]!r}"
 
 
 def check_an_expired_expiry_has_no_gamma(conn, days):
@@ -616,6 +693,7 @@ def main():
         days = fixture_days()
         check_small_helpers()
         check_the_role_refuses_every_write(conn)
+        check_the_session_is_read_only(conn)
         check_a_future_table_is_readable(conn)
         check_the_migration_never_stops_the_app(conn)
         check_the_server_says_why_it_cannot_read(conn, monkey)
@@ -624,6 +702,7 @@ def main():
         answers = check_the_numbers_are_the_dashboards(conn, days)
         check_answers_keep_their_promises(answers, tools)
         check_arguments_stay_in_bounds(days)
+        check_no_client_value_becomes_sql(days)
         check_two_sources_are_not_mixed(conn, days)
         check_an_expired_expiry_has_no_gamma(conn, days)
         check_a_chain_without_a_reading(conn)

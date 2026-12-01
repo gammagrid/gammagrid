@@ -39,8 +39,11 @@ tzdata
 # (`python -m app.mcp`, docs/mcp.md). Exact, like yfinance and for a similar
 # reason: the protocol and its SDK still move quickly, and a server that
 # negotiates differently after a rebuild — with nothing in this repository
-# having changed — is the failure an exact pin exists to rule out. MIT; what it
-# brings with it (pydantic, PyJWT, httpx2, sse-starlette, mcp-types) is MIT,
-# BSD or Apache-2.0. Moving it: bump, rebuild, run the checks and connect a
-# client once.
+# having changed — is the failure an exact pin exists to rule out. MIT. What it
+# brings with it, checked in the built image: mcp-types, pydantic,
+# pydantic_core, annotated-types, typing-inspection, PyJWT and truststore
+# (MIT); httpx2, httpcore2 and sse-starlette (BSD-3-Clause); opentelemetry-api
+# (Apache-2.0, the API only, no exporter); cryptography (Apache-2.0 OR
+# BSD-3-Clause). Moving it: bump, rebuild, run the checks and connect a client
+# once.
 mcp==2.2.0

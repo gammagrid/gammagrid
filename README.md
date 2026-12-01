@@ -311,8 +311,8 @@ NVDA today?"* With GammaGrid running, one command connects Claude Code:
 claude mcp add gammagrid -- docker exec -i gammagrid-app-1 python -m app.mcp
 ```
 
-It runs inside the app's container, opens no port and makes no network calls,
-and it can only read: the database role it uses has `SELECT` and nothing else.
+It runs inside the app's container, opens no port and connects to nothing but
+your own Postgres, and it can only read: the database role it uses has `SELECT` and nothing else.
 The figures it returns do become part of your conversation with the
 assistant. Claude Desktop setup, the nine tools and troubleshooting:
 **[docs/mcp.md](docs/mcp.md)**.

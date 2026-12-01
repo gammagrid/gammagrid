@@ -3,9 +3,11 @@
 --
 -- WHY A ROLE AND NOT A PROMISE. The server only ever sends fixed queries, so
 -- it does not write by construction — but "by construction" is a property of
--- today's code. A role without INSERT, UPDATE, DELETE or TRUNCATE makes "the
--- assistant cannot change your data" a fact the database enforces, whatever a
--- later edit of the server does by mistake.
+-- today's code. A role without INSERT, UPDATE, DELETE or TRUNCATE means a
+-- write that a later edit of the server sends by mistake is refused by the
+-- database. It guards against mistakes in the server's code, not against a
+-- process that sends SQL of its own: a session can leave a role it switched
+-- to. The server never puts a value from its client into SQL text.
 --
 -- NOLOGIN, on purpose. The server connects with the same DATABASE_URL as the
 -- app and drops to this role with SET ROLE as its first statement, so there is
@@ -38,14 +40,24 @@ BEGIN
         IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'gammagrid_reader') THEN
             CREATE ROLE gammagrid_reader NOLOGIN;
         END IF;
-    EXCEPTION WHEN insufficient_privilege THEN
-        RAISE NOTICE 'gammagrid_reader not created (%) — see UPGRADING.md', SQLERRM;
+    EXCEPTION
+        WHEN insufficient_privilege THEN
+            RAISE NOTICE 'gammagrid_reader not created (%) — see UPGRADING.md', SQLERRM;
+        -- The role belongs to the whole cluster, the migration lock to one
+        -- database: two GammaGrid databases on one server starting together
+        -- can both try to create it. The loser finds it made by the winner.
+        WHEN duplicate_object OR unique_violation THEN
+            NULL;
     END;
 
     -- Needed even by the role's creator: on Postgres 16 creating a role gives
-    -- its creator ADMIN on it but not the right to SET ROLE to it.
+    -- its creator ADMIN on it but not the right to SET ROLE to it. Skipped
+    -- when the user is already a member (an administrator granted it), so as
+    -- not to report a refusal that changes nothing.
     BEGIN
-        EXECUTE format('GRANT gammagrid_reader TO %I', current_user);
+        IF NOT pg_has_role(current_user, 'gammagrid_reader', 'MEMBER') THEN
+            EXECUTE format('GRANT gammagrid_reader TO %I', current_user);
+        END IF;
     EXCEPTION WHEN insufficient_privilege OR undefined_object THEN
         RAISE NOTICE 'gammagrid_reader not granted to %: % — see UPGRADING.md', current_user, SQLERRM;
     END;
