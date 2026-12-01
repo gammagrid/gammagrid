@@ -1,0 +1,58 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.70",
+  "base_commit_sha": "4ba1bad3dc69ccbcced8f685f03e40867bfaca6f",
+  "prompts": {},
+  "sessions": {
+    "s_42232529f9982d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9aae911-1f11-4aa3-b191-303dae101acd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "ggrid-io <hello@gammagrid.io>",
+      "usage": [
+        {
+          "model": "claude-opus-5-5",
+          "input_tokens": 54,
+          "output_tokens": 18869,
+          "cache_read_tokens": 7209473,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 965272,
+          "assistant_messages": 24,
+          "turns": 0,
+          "ai_wall_ms": 52853,
+          "first_ts": "2026-12-01T06:51:06.824Z",
+          "last_ts": "2026-12-01T10:28:33.300Z",
+          "session_total_output_tokens": 335060
+        }
+      ],
+      "tools": [
+        {
+          "tool": "Bash",
+          "model": "claude-opus-5-5",
+          "calls": 10,
+          "result_chars": 5445,
+          "result_input_tokens": 20,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 7145,
+          "call_output_tokens": 5060
+        },
+        {
+          "tool": "SendMessage",
+          "model": "claude-opus-5-5",
+          "calls": 1,
+          "result_chars": 348,
+          "result_input_tokens": 2,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 2262,
+          "call_output_tokens": 2105
+        }
+      ],
+      "accepted_lines": 0,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "28c9ea98-f828-46d5-aadb-a21d4164fb17"
+}
