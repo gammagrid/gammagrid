@@ -54,6 +54,9 @@ claude mcp add gammagrid -- docker exec -i gammagrid-app-1 python -m app.mcp
 ```
 
 Then start `claude` and ask, for example, *"What's on my GammaGrid watchlist?"*
+`claude mcp list` should show `gammagrid: … ✔ Connected`. The first word is
+only a name: if you also use the hosted GammaGrid connector, call this one
+something like `gammagrid-local` so the two are easy to tell apart.
 
 ## Connect Claude Desktop
 
@@ -108,8 +111,11 @@ collections from two sessions.
 
 ## If it does not work
 
-- **`No such container: gammagrid-app-1`** — GammaGrid is not running, or your
-  container has another name (see *Before you start*).
+- **`container … is not running`** — GammaGrid is stopped: run
+  `docker compose up` in its folder.
+- **`No such container: gammagrid-app-1`** — GammaGrid has not been started
+  since `docker compose down`, or your container has another name (see
+  *Before you start*).
 - **"Cannot reach the GammaGrid database"** — the app container is up but
   Postgres is not; `docker compose up` brings both.
 - **"The GammaGrid database is not ready for the assistant yet"** — the

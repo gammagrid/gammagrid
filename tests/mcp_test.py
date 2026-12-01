@@ -305,6 +305,7 @@ def check_a_fresh_installation_gets_a_sentence(conn):
         result = ask("watchlist")
         assert not result.is_error and "has not run yet" in text_of(result), text_of(result)
         assert result.structured_content["status"] == "not_collected"
+        assert "Collect SPY now" in result.structured_content["summary"], result.structured_content
 
         db.add_ticker(conn, TICKER)
         result = ask("watchlist")
@@ -443,8 +444,11 @@ def check_answers_keep_their_promises(answers, tools):
     schemas = {t.name: t.output_schema for t in tools}
     for name, result in answers.items():
         jsonschema.validate(result.structured_content, schemas[name])
-        body = json.loads(text_of(result).split("\n\n", 1)[1])
-        assert body == result.structured_content, f"{name}: the text block must carry the same object"
+        sentence, serialized = text_of(result).split("\n\n", 1)
+        assert json.loads(serialized) == result.structured_content, f"{name}: the text block must carry the same object"
+        # A client may show the model the object alone (Claude Code does): the
+        # sentence has to be in it.
+        assert result.structured_content["summary"] == sentence, f"{name}: the object must carry the sentence"
     everything = listing + "".join(text_of(r) for r in answers.values())
     for word in (SOURCE, "yahoo", '"source"'):
         assert word not in everything.lower(), f"{word!r} reached a schema or an answer"

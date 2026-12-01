@@ -197,8 +197,9 @@ def _answer(text: str, data: BaseModel) -> CallToolResult:
 
     The object goes out as `structuredContent` and, serialized, under the
     sentence in the text block: some clients read only one of the two, and
-    both must see the numbers."""
-    payload = _jsonable(data.model_dump())
+    both must see the numbers. The sentence also rides in the object as
+    `summary`, for the clients that read only the object."""
+    payload = _jsonable(data.model_copy(update={"summary": text}).model_dump())
     body = json.dumps(payload, separators=(",", ":"), allow_nan=False)
     return CallToolResult(content=[TextContent(type="text", text=f"{text}\n\n{body}")], structured_content=payload)
 
@@ -284,6 +285,12 @@ Status = Literal["ok", "not_collected", "needs_more_days", "no_reading"]
 
 class _Out(BaseModel):
     model_config = ConfigDict(extra="allow")
+    # The sentence, inside the object as well. Found walking through the setup
+    # with Claude Code: a client that has a declared schema may hand the model
+    # the structured object alone and drop the text block — and with it "has
+    # not run yet, click Collect SPY now", the one thing a fresh installation
+    # needed to hear.
+    summary: str | None = Field(None, description="The answer in words, with when the figures were collected")
     status: Status = Field(description="ok, or why there is nothing to show yet")
     ticker: str | None = None
     collected_at: str | None = Field(default=None, description="The collection the figures come from, UTC")
