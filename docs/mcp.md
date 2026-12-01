@@ -26,6 +26,9 @@ The numbers are the dashboard's own — the same functions compute both.
   and so go wherever the assistant sends your conversations (for Claude, to
   Anthropic). The server sends nothing anywhere itself, but if your collection
   is something you would not paste into a chat, do not connect it.
+- **Your data provider's terms apply.** The answers contain data from your
+  market-data provider; check its terms before giving that data to an
+  assistant.
 - **It sees your watchlist only.** A ticker that is not on the watchlist is
   not read, even if older data for it is still in the database.
 
