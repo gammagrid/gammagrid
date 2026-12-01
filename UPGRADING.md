@@ -39,7 +39,7 @@ touched by the move and is still the backup for those versions.)*
 | **One-way** | The database is changed in a way an older version does not understand. Going back needs the backup. Your collected rows are still there and still correct. |
 | **Destructive** | Something is rewritten or removed. Back up first, read the entry in full. **No release has been in this category, and the project's first rule is that collected data is never deleted** — if one ever appears here, it will say exactly what goes. |
 
-## v0.13.0 → next release (unreleased)
+## v0.12.0 → v0.13.0
 
 **Risk: safe. One migration, which adds a database role; no table is changed
 and nothing is rewritten or deleted.**
@@ -51,17 +51,20 @@ it. Nothing else uses it, and an older version simply ignores it.
 
 **If you run GammaGrid against your own Postgres** rather than the one in
 `docker-compose.yml`, and the user in `DATABASE_URL` may not create roles, the
-migration skips what it is not allowed to do and the app starts as usual. Only the MCP server is affected — see below.
-
-## v0.12.0 → v0.13.0
-
-**Risk: safe. No migration; nothing in the database is rewritten or deleted.**
+migration skips what it is not allowed to do and the app starts as usual.
+Only the MCP server is affected — see
+[A read-only role for the MCP server](#a-read-only-role-for-the-mcp-server).
 
 **What you may notice on the first run.** Nothing, if you already have a
 watchlist: the new **Collect SPY now** button appears only on an install with
 no tickers at all, and the **Collect … now** button only on a ticker with
-nothing collected yet. The shared formulas did not change, so the Changes rows
-are not rebuilt this time.
+nothing collected yet.
+
+- **The worker rebuilds the Changes rows once.** The file the day comparison
+  is composed in moved a piece of code (the Changes view and the MCP server
+  now share it), and each row records the code it was built with, so rows from
+  the last 45 days are rebuilt from the stored snapshots at the worker's next
+  start. The formulas did not change; nothing they show changes meaning.
 
 ```bash
 docker compose pull

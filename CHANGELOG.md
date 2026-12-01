@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-01
+
 ### Added
 - **Ask Claude about your collection.** A read-only [MCP](https://modelcontextprotocol.io)
   server, `python -m app.mcp`, lets an AI assistant such as Claude answer
@@ -20,10 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   read, as a database role that has nothing but `SELECT`. Setup for Claude
   Code and Claude Desktop: [docs/mcp.md](docs/mcp.md).
 - Migration `0010`: the read-only role `gammagrid_reader` the server runs as.
-
-## [0.13.0] - 2026-12-01
-
-### Added
 - **The first screen collects SPY with one click.** A fresh install used to
   open on "Add a ticker to the watchlist on the left", with every view empty
   until a ticker was added and a second button pressed. It now offers
