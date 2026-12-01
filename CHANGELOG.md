@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Ask Claude about your collection.** A read-only [MCP](https://modelcontextprotocol.io)
+  server, `python -m app.mcp`, lets an AI assistant such as Claude answer
+  questions about the chains you have collected: the walls and the gamma flip,
+  what changed since yesterday, levels over time, max pain, the GEX profile,
+  open-interest change, unusual volume and implied volatility — nine tools,
+  every answer stamped with the time its figures were collected and computed
+  by the same functions as the dashboard. It runs inside the app's container
+  (`claude mcp add gammagrid -- docker exec -i gammagrid-app-1 python -m app.mcp`),
+  opens no port, needs no account and makes no network calls; it can only
+  read, as a database role that has nothing but `SELECT`. Setup for Claude
+  Code and Claude Desktop: [docs/mcp.md](docs/mcp.md).
+- Migration `0010`: the read-only role `gammagrid_reader` the server runs as.
+
 ## [0.13.0] - 2026-12-01
 
 ### Added

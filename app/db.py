@@ -1659,6 +1659,29 @@ def list_day_summaries(
     return _session_days(conn, ticker, source)[:limit]
 
 
+def day_summary_history(
+    conn: psycopg.Connection, ticker: str, source: str, limit: int
+) -> list[dict]:
+    """The newest `limit` trading-day rows, newest first, in one read.
+
+    What the levels-over-time question needs: the day's walls, flip, regime
+    and max pain, one row a day. `get_day_summary` per day would be one query
+    per row; this reads them together and applies the same session rule, so
+    the two can never disagree about which days exist. The two wide columns
+    (the strike profile and the expiry list) stay behind — a history of
+    levels does not need them, and they are most of each row's size.
+    """
+    narrow = [c for c in _DAY_SUMMARY_COLUMNS if c not in ("expiries", "gex_by_strike")]
+    records = conn.execute(
+        f"""SELECT {", ".join(narrow)} FROM ticker_day_summary
+             WHERE ticker = %(ticker)s AND source = %(source)s
+             ORDER BY day DESC""",  # noqa: S608 — constant columns
+        {"ticker": ticker.upper(), "source": source},
+    ).fetchall()
+    rows = [dict(zip(narrow, record)) for record in records]
+    return [row for row in rows if _is_session_day_row(row["day"], row["collected_at"])][:limit]
+
+
 def drop_non_session_day_summaries(
     conn: psycopg.Connection, tickers: list[str] | None = None, *, dry_run: bool = False
 ) -> int:

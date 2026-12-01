@@ -547,6 +547,65 @@ def build_row(conn, ticker: str, source: str, moment, pricing) -> dict | None:
     return summarize(chain, pricing, reading)
 
 
+def compare(conn, ticker: str, source: str, day_before: dt.date, day_after: dt.date) -> dict | None:
+    """Two stored trading days and the ladder between them — what the Changes
+    view draws and what the assistant's `day_changes` answers with.
+
+    One function for both, because the ladder is not just `changes()`: the
+    volatility average is joined from the collection moment's rollup, and on
+    the day the nearest expiry rolls over, yesterday's max pain is recomputed
+    for TODAY's nearest expiry. Two copies of that composition would agree on
+    the day they were written.
+
+    None when `day_after` has no row. The same day on both sides means "no
+    comparison": the ladder is built against nothing, as on the first day on
+    record.
+    """
+    from app import db  # local import: db imports config, not this module
+
+    row_after = db.get_day_summary(conn, ticker, source, day_after)
+    if row_after is None:
+        return None
+    row_before = db.get_day_summary(conn, ticker, source, day_before) if day_before != day_after else None
+
+    # The flow numbers live in the day row; the volatility average lives with
+    # the collection moment it was computed for. Joined here rather than
+    # stored twice.
+    def rollup(row):
+        if row is None:
+            return None
+        stored = db.get_moment_rollup(conn, ticker, source, row["collected_at"]) or {}
+        return {
+            "iv_weighted_avg": stored.get("iv_weighted_avg"),
+            "call_volume": row.get("call_volume"), "put_volume": row.get("put_volume"),
+            "call_oi": row.get("call_oi"), "put_oi": row.get("put_oi"),
+        }
+
+    # Yesterday's max pain for TODAY's nearest expiry, on the day the nearest
+    # expiry rolls over. Without it the line claims a brand new level, which is
+    # the chain being read through a different expiry rather than anything
+    # having happened.
+    same_expiry_pain = None
+    if (
+        row_before
+        and row_after.get("nearest_expiry")
+        and str(row_before.get("nearest_expiry")) != str(row_after.get("nearest_expiry"))
+    ):
+        earlier = db.get_snapshots_at(conn, ticker, [row_before["collected_at"]], source=source)
+        if not earlier.empty:
+            wanted = pd.Timestamp(row_after["nearest_expiry"])
+            same_day = earlier[pd.to_datetime(earlier["expiry"], errors="coerce") == wanted]
+            if not same_day.empty:
+                pain = metrics.max_pain(same_day, wanted)
+                same_expiry_pain = None if pain is None or pd.isna(pain) else float(pain)
+
+    return {
+        "before": row_before,
+        "after": row_after,
+        "ladder": changes(row_before, row_after, rollup(row_before), rollup(row_after), same_expiry_pain),
+    }
+
+
 def backfill(conn, source: str, tickers: list[str], days: int, *, dry_run: bool = False) -> int:
     """Write the day rows that are missing, ticker by ticker, from the
     snapshots as stored. Returns how many rows were written — or would be,

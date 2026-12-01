@@ -299,6 +299,24 @@ Delta) need several days of collection — some charts require at least two
 snapshots, so history is worth building up before the more interesting screens
 say anything.
 
+## Ask Claude about your collection
+
+GammaGrid ships a read-only [MCP](https://modelcontextprotocol.io) server, so
+Claude — or any assistant that speaks MCP — can answer questions about what
+you have collected: *"Where are SPY's walls, and how have they moved this
+month?"*, *"What changed in QQQ since yesterday?"*, *"Any unusual activity in
+NVDA today?"* With GammaGrid running, one command connects Claude Code:
+
+```bash
+claude mcp add gammagrid -- docker exec -i gammagrid-app-1 python -m app.mcp
+```
+
+It runs inside the app's container, opens no port and makes no network calls,
+and it can only read: the database role it uses has `SELECT` and nothing else.
+The figures it returns do become part of your conversation with the
+assistant. Claude Desktop setup, the nine tools and troubleshooting:
+**[docs/mcp.md](docs/mcp.md)**.
+
 ## Automatic collection, and what it costs on disk
 
 **Off by default.** A tool that starts hitting a free API the moment it is

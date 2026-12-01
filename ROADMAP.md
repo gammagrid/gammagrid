@@ -43,6 +43,9 @@ the changelog has the history.
 - A published image for Intel/AMD and ARM: two commands from an empty folder
   to a running dashboard, no coding and nothing built on your machine, and a
   first screen that collects SPY with one click
+- **Ask Claude about your collection**: a read-only MCP server over your own
+  database — walls, changes, levels over time, max pain, OI change, unusual
+  volume and volatility, answered by the same functions as the dashboard
 
 ## Being considered
 

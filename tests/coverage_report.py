@@ -17,6 +17,7 @@ import io
 import os
 import pathlib
 import sys
+import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -59,9 +60,14 @@ MEASURED_MODULES = (
     # itself. Measured because a version that lies is worse than no version,
     # and nothing else would notice it going wrong.
     "app/config.py",
+    # The read-only MCP server. Measured because everything it promises — it
+    # cannot write, an empty installation gets a sentence, the numbers are the
+    # dashboard's — is the kind of promise that keeps passing review after it
+    # stopped being true.
+    "app/mcp.py",
 )
 
-SUITES = ("tests.unit_tests", "tests.smoke_test")
+SUITES = ("tests.unit_tests", "tests.smoke_test", "tests.mcp_test")
 
 # Functions that cannot run in an offline check, each with its reason. Listed
 # by name rather than tolerated silently: an exemption should be an argument
@@ -91,6 +97,9 @@ EXEMPT = {
     # against the real header, which is the half that actually breaks; the
     # download around it is urllib and a User-Agent.
     "catalogue.fetch_directory": "network: downloads the directory from Cboe",
+    # The stdio loop itself runs in a subprocess (tests/mcp_test.py speaks the
+    # protocol to it), where this in-process tracer cannot see it.
+    "mcp.main": "stdio loop; driven as a subprocess by tests/mcp_test.py",
 }
 
 COVERAGE_FLOOR = 100.0  # percent, excluding EXEMPT
@@ -153,6 +162,10 @@ def run_suites_with_tracing():
     try:
         sys.stdout = sys.stderr = captured
         sys.setprofile(profile)
+        # Threads too: the MCP SDK runs a synchronous tool in a worker thread,
+        # and a profiler set on this thread alone would report every tool as
+        # never called while the checks were calling them.
+        threading.setprofile(profile)
         try:
             for suite in SUITES:
                 # The import is inside the try: a suite that fails to even
@@ -167,6 +180,7 @@ def run_suites_with_tracing():
                     captured.write(f"\n[{suite}] {type(exc).__name__}: {exc}\n")
         finally:
             sys.setprofile(None)
+            threading.setprofile(None)
     finally:
         sys.stdout, sys.stderr = stdout, stderr
     return results, captured.getvalue(), called, time.perf_counter() - started

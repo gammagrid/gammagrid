@@ -1398,56 +1398,13 @@ if active_view == "Changes":
             "to", _days, index=_days.index(_default_after), key="changes_to",
             format_func=format_date,
         )
-        row_after = db.get_day_summary(conn, selected_ticker, page_source, day_after)
-        row_before = (
-            db.get_day_summary(conn, selected_ticker, page_source, day_before)
-            if day_before != day_after else None
-        )
-        if row_after is None:
+        # The ladder is composed in day_summary.compare, which the assistant's
+        # day_changes tool also answers from: one composition, not two copies.
+        _compared = day_summary.compare(conn, selected_ticker, page_source, day_before, day_after)
+        if _compared is None:
             st.info("That day has no summary row.")
         else:
-            # The flow numbers live in the day row; the volatility average
-            # lives with the collection moment it was computed for. Joined here
-            # rather than stored twice.
-            def _rollup(row):
-                if row is None:
-                    return None
-                stored = db.get_moment_rollup(
-                    conn, selected_ticker, page_source, row["collected_at"]
-                ) or {}
-                return {
-                    "iv_weighted_avg": stored.get("iv_weighted_avg"),
-                    "call_volume": row.get("call_volume"), "put_volume": row.get("put_volume"),
-                    "call_oi": row.get("call_oi"), "put_oi": row.get("put_oi"),
-                }
-
-            rollup_after = _rollup(row_after)
-            rollup_before = _rollup(row_before)
-            # Yesterday's max pain for TODAY's nearest expiry, on the day the
-            # nearest expiry rolls over. Without it the line claims a brand new
-            # level, which is the chain being read through a different expiry
-            # rather than anything having happened.
-            same_expiry_pain = None
-            if (
-                row_before
-                and row_after.get("nearest_expiry")
-                and str(row_before.get("nearest_expiry")) != str(row_after.get("nearest_expiry"))
-            ):
-                earlier = db.get_snapshots_at(
-                    conn, selected_ticker, [row_before["collected_at"]], source=page_source
-                )
-                if not earlier.empty:
-                    wanted = pd.Timestamp(row_after["nearest_expiry"])
-                    same_day = earlier[
-                        pd.to_datetime(earlier["expiry"], errors="coerce") == wanted
-                    ]
-                    if not same_day.empty:
-                        pain = metrics.max_pain(same_day, wanted)
-                        same_expiry_pain = None if pain is None or pd.isna(pain) else float(pain)
-
-            ladder = day_summary.changes(
-                row_before, row_after, rollup_before, rollup_after, same_expiry_pain
-            )
+            row_before, row_after, ladder = _compared["before"], _compared["after"], _compared["ladder"]
             st.subheader(day_summary.headline(ladder))
             st.caption(
                 f"{format_date(day_before)} → {format_date(day_after)}"

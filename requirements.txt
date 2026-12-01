@@ -34,3 +34,13 @@ exchange_calendars>=4.13
 # that has nothing to do with their setup. One package removes the dependency on
 # the base image entirely.
 tzdata
+
+# The Model Context Protocol SDK, for the read-only server in app/mcp.py
+# (`python -m app.mcp`, docs/mcp.md). Exact, like yfinance and for a similar
+# reason: the protocol and its SDK still move quickly, and a server that
+# negotiates differently after a rebuild — with nothing in this repository
+# having changed — is the failure an exact pin exists to rule out. MIT; what it
+# brings with it (pydantic, PyJWT, httpx2, sse-starlette, mcp-types) is MIT,
+# BSD or Apache-2.0. Moving it: bump, rebuild, run the checks and connect a
+# client once.
+mcp==2.2.0

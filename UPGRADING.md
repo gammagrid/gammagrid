@@ -39,6 +39,20 @@ touched by the move and is still the backup for those versions.)*
 | **One-way** | The database is changed in a way an older version does not understand. Going back needs the backup. Your collected rows are still there and still correct. |
 | **Destructive** | Something is rewritten or removed. Back up first, read the entry in full. **No release has been in this category, and the project's first rule is that collected data is never deleted** — if one ever appears here, it will say exactly what goes. |
 
+## v0.13.0 → next release (unreleased)
+
+**Risk: safe. One migration, which adds a database role; no table is changed
+and nothing is rewritten or deleted.**
+
+**What the migration does.** `0010_read_only_role` creates `gammagrid_reader`,
+a role that cannot log in and can only read: `SELECT` on every table, now and
+in future migrations. The new MCP server ([docs/mcp.md](docs/mcp.md)) runs as
+it. Nothing else uses it, and an older version simply ignores it.
+
+**If you run GammaGrid against your own Postgres** rather than the one in
+`docker-compose.yml`, and the user in `DATABASE_URL` may not create roles, the
+migration skips what it is not allowed to do and the app starts as usual. Only the MCP server is affected — see below.
+
 ## v0.12.0 → v0.13.0
 
 **Risk: safe. No migration; nothing in the database is rewritten or deleted.**
@@ -518,3 +532,25 @@ Not documented here — this file starts at the release that introduced it. Ever
 release up to v0.2.0 was additive to the schema and none of them removed or
 rewrote data. If you are coming from further back, take the backup, start the
 new version, and check that your ticker history still renders.
+
+## A read-only role for the MCP server
+
+The MCP server reads the database as `gammagrid_reader` and refuses to start
+without it. Migration `0010` sets it up by itself with the default
+`docker-compose.yml`. If your database user may not create roles (a managed
+Postgres, typically), the migration skips those steps and **does not retry
+them later**; an administrator can finish the job once, in the GammaGrid
+database, replacing `gammagrid` with the user in your `DATABASE_URL`:
+
+```sql
+CREATE ROLE gammagrid_reader NOLOGIN;
+GRANT gammagrid_reader TO gammagrid;
+GRANT USAGE ON SCHEMA public TO gammagrid_reader;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO gammagrid_reader;
+ALTER DEFAULT PRIVILEGES FOR ROLE gammagrid IN SCHEMA public
+    GRANT SELECT ON TABLES TO gammagrid_reader;
+```
+
+The last statement makes the tables later migrations create readable too; the
+`FOR ROLE` part matters when an administrator, not the app's user, runs it.
+Nothing here is needed for the dashboard itself.
