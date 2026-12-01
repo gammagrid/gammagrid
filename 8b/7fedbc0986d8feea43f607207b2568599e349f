@@ -1,0 +1,62 @@
+UPGRADING.md
+  s_42232529f9982d::t_093cb1dc2ece2e 42,54-56,61-67
+CHANGELOG.md
+  s_42232529f9982d::t_093cb1dc2ece2e 10-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "0.0.70",
+  "base_commit_sha": "8b7fedbc0986d8feea43f607207b2568599e349f",
+  "prompts": {},
+  "sessions": {
+    "s_42232529f9982d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9aae911-1f11-4aa3-b191-303dae101acd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "ggrid-io <hello@gammagrid.io>",
+      "usage": [
+        {
+          "model": "claude-opus-5-5",
+          "input_tokens": 24,
+          "output_tokens": 6879,
+          "cache_read_tokens": 4181682,
+          "cache_write_5m_tokens": 0,
+          "cache_write_1h_tokens": 13124,
+          "assistant_messages": 12,
+          "turns": 0,
+          "ai_wall_ms": 19169,
+          "first_ts": "2026-12-01T10:28:40.435Z",
+          "last_ts": "2026-12-01T10:29:12.936Z",
+          "session_total_output_tokens": 341939
+        }
+      ],
+      "tools": [
+        {
+          "tool": "Bash",
+          "model": "claude-opus-5-5",
+          "calls": 5,
+          "result_chars": 5420,
+          "result_input_tokens": 10,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 4726,
+          "call_output_tokens": 2641
+        },
+        {
+          "tool": "Edit",
+          "model": "claude-opus-5-5",
+          "calls": 1,
+          "result_chars": 153,
+          "result_input_tokens": 0,
+          "result_cache_write_5m_tokens": 0,
+          "result_cache_write_1h_tokens": 233,
+          "call_output_tokens": 586
+        }
+      ],
+      "accepted_lines": 13,
+      "overridden_lines": 0
+    }
+  },
+  "install_id": "28c9ea98-f828-46d5-aadb-a21d4164fb17"
+}
